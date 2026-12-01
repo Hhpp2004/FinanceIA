@@ -1,11 +1,4 @@
 document.addEventListener("DOMContentLoaded", () => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const progressBar = document.querySelector(".dashboard-scroll-progress span");
-    const chartStage = document.querySelector("[data-chart-stage]");
-    const marketCard = document.querySelector("[data-market-card]");
-    const dashboardMain = document.querySelector(".dashboard-main");
-    const dashboardHeader = document.querySelector(".dashboard-header");
-    const summaryGrid = document.querySelector(".summary-grid");
     const balanceCard = document.querySelector(".summary-card.balance");
     const currentBalance = document.querySelector("[data-current-balance]");
 
@@ -139,10 +132,6 @@ document.addEventListener("DOMContentLoaded", () => {
         searchTimer = window.setTimeout(searchAssets, 350);
     });
 
-    if (!reduceMotion && chartStage) {
-        document.documentElement.classList.add("dashboard-motion");
-    }
-
     const drawer = document.querySelector("[data-drawer-toggle]");
     const panel = document.querySelector(".app-drawer");
     const backdrop = document.querySelector("[data-drawer-backdrop]");
@@ -176,8 +165,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const ctx = canvas.getContext("2d");
     const tooltip = document.querySelector("[data-chart-tooltip]");
     let arcs = [];
-    let chartProgress = reduceMotion ? 1 : 0;
-    const render = (reveal = chartProgress) => {
+    const render = () => {
         const size = Math.min(canvas.parentElement.clientWidth, 460);
         const ratio = window.devicePixelRatio || 1;
         canvas.style.width = `${size}px`; canvas.style.height = `${size}px`;
@@ -186,93 +174,15 @@ document.addEventListener("DOMContentLoaded", () => {
         const radius = size * .39, inner = radius * .59, center = size / 2;
         let start = -Math.PI / 2;
         (total ? items : [{ value: 1, color: "#e8edf5", label: "Sem gastos" }]).forEach((item) => {
-            const angle = (item.value / (total || 1)) * Math.PI * 2 * reveal;
+            const angle = (item.value / (total || 1)) * Math.PI * 2;
             ctx.beginPath(); ctx.arc(center, center, radius, start, start + angle); ctx.arc(center, center, inner, start + angle, start, true); ctx.closePath();
             ctx.fillStyle = item.color; ctx.fill();
             if (total && item.value) arcs.push({ ...item, start, end: start + angle, center, radius, inner });
             start += angle;
         });
     };
-    const clamp = (value, min = 0, max = 1) => Math.min(Math.max(value, min), max);
-    let ticking = false;
-    let focusLayout = false;
-    let focusCentered = false;
-    let lastScrollY = window.scrollY;
-
-    const setFocusLayout = (focused) => {
-        if (!marketCard || focused === focusLayout) return;
-        if (focused && marketCard.contains(document.activeElement)) return;
-        focusLayout = focused;
-        focusCentered = false;
-        if (!focused) dashboardMain?.style.setProperty("--dashboard-focus-shift", "0px");
-        document.body.classList.toggle("dashboard-focus-layout", focused);
-        lastScrollY = window.scrollY;
-    };
-
-    const updateFocusLayoutFromScroll = () => {
-        const currentScrollY = window.scrollY;
-        const scrollDelta = currentScrollY - lastScrollY;
-        if (scrollDelta < -1) setFocusLayout(false);
-        else if (scrollDelta > 1 && chartStage.getBoundingClientRect().top < window.innerHeight * .92) {
-            setFocusLayout(true);
-        }
-        lastScrollY = window.scrollY;
-    };
-
-    const renderScrollScene = () => {
-        const chartTop = chartStage.getBoundingClientRect().top;
-        const focusTrigger = window.innerHeight * .92;
-        if (!focusLayout && chartTop < focusTrigger) setFocusLayout(true);
-        else if (focusLayout && chartTop > focusTrigger) setFocusLayout(false);
-        const viewportHeight = window.innerHeight;
-        const maxScroll = Math.max(document.documentElement.scrollHeight - viewportHeight, 1);
-        const updatedChartTop = chartStage.getBoundingClientRect().top;
-        const scrollProgress = clamp(window.scrollY / maxScroll);
-        const reachedScrollEnd = window.scrollY >= maxScroll - 1;
-        chartProgress = reduceMotion || reachedScrollEnd
-            ? 1
-            : clamp((viewportHeight * .94 - updatedChartTop) / (viewportHeight * .62));
-        const smoothProgress = chartProgress * chartProgress * (3 - 2 * chartProgress);
-
-        if (progressBar) {
-            progressBar.style.setProperty("--dashboard-scroll-progress", scrollProgress.toFixed(4));
-        }
-        if (!reduceMotion) {
-            chartStage.style.setProperty("--chart-scroll-shift", `${((1 - smoothProgress) * 64).toFixed(2)}px`);
-            chartStage.style.setProperty("--chart-scroll-opacity", smoothProgress.toFixed(3));
-            chartStage.style.setProperty("--chart-scroll-scale", (.96 + smoothProgress * .04).toFixed(4));
-            chartStage.style.setProperty("--legend-scroll-shift", `${((1 - smoothProgress) * 32).toFixed(2)}px`);
-        }
-
-        if (focusLayout && !focusCentered && dashboardMain && dashboardHeader && summaryGrid) {
-            const headerBottom = dashboardHeader.getBoundingClientRect().bottom;
-            const summaryTop = summaryGrid.getBoundingClientRect().top;
-            const chartBounds = chartStage.getBoundingClientRect();
-            if (summaryTop >= headerBottom && chartBounds.bottom <= viewportHeight) {
-                const topGap = summaryTop - headerBottom;
-                const bottomGap = viewportHeight - chartBounds.bottom;
-                const shift = (topGap - bottomGap) / 2;
-                dashboardMain.style.setProperty("--dashboard-focus-shift", `${shift.toFixed(1)}px`);
-                focusCentered = true;
-            }
-        }
-
-        render(smoothProgress);
-        ticking = false;
-    };
-
-    const requestScrollRender = () => {
-        if (ticking) return;
-        ticking = true;
-        window.requestAnimationFrame(renderScrollScene);
-    };
-
-    window.addEventListener("scroll", () => {
-        updateFocusLayoutFromScroll();
-        requestScrollRender();
-    }, { passive: true });
-    window.addEventListener("resize", requestScrollRender);
-    renderScrollScene();
+    render();
+    window.addEventListener("resize", render);
     canvas.addEventListener("mousemove", (event) => {
         const rect = canvas.getBoundingClientRect(), x = event.clientX - rect.left, y = event.clientY - rect.top;
         const hit = arcs.find((arc) => { const dx=x-arc.center, dy=y-arc.center, distance=Math.hypot(dx,dy); let angle=Math.atan2(dy,dx); if(angle < -Math.PI/2) angle += Math.PI*2; return distance >= arc.inner && distance <= arc.radius && angle >= arc.start && angle <= arc.end; });

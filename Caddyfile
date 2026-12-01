@@ -1,12 +1,12 @@
+{
+    http_port 8080
+    https_port 8443
+}
 
-http://localhost:80 {
-    reverse_proxy load-balancer:8080 {
-        header_up X-Real-IP {remote_host}
-    }
+http://localhost {
+    reverse_proxy load-balancer:8080
 }
 
 financeia.ddns.net {
-    reverse_proxy load-balancer:8080 {
-        header_up X-Real-IP {remote_host}
-    }
+    reverse_proxy load-balancer:8080
 }

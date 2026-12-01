@@ -1,40 +1,90 @@
 services:
     proxy:
         image: caddy:2
-        ports: ["80:80", "443:443"]
+        ports:
+            - "80:8080"
+            - "443:8443"
+            - "443:8443/udp"
+        user: "10001:10001"
+        security_opt:
+            - no-new-privileges:true
+        cap_drop:
+            - ALL
+        read_only: true
+        tmpfs:
+            - /tmp:rw,noexec,nosuid,size=64m
         volumes:
-            - ./Caddyfile:/etc/caddy/Caddyfile
+            - ./Caddyfile:/etc/caddy/Caddyfile:ro
             - caddy_data:/data
+            - caddy_config:/config
         networks: [frontend]
         depends_on: 
             - load-balancer
         restart: unless-stopped
 
     load-balancer:
-        image: nginx:1.28-alpine
+        image: nginx:1.30-alpine
+        user: "101:101"
+        read_only: true
+        tmpfs:
+            - /tmp:rw,noexec,nosuid,size=64m
+        cap_drop:
+            - ALL
+        restart: unless-stopped
+        depends_on:
+            - financeia-web
+        expose:
+            - "8080"
         volumes:
             - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
         networks: [frontend]
-        depends_on:
-            - financeia-web
-        restart: unless-stopped
-
+        security_opt:
+            - no-new-privileges:true
 
     financeia-web:
-        build: ./FinanceIA-Web
+        build:
+            context: ./FinanceIA-Web
+            dockerfile: Dockerfile
+
+        image: financeia-financeia-web:latest
+        restart: unless-stopped
+        user: "10001:10001"
+        environment:
+            SERVER_PORT: 8080
+            DB_HOST: db
+            DB_NAME: financas
+            DB_PORT: 5432
+            DB_USER: ${DB_USERNAME}
+            DB_PASSWORD: ${DB_PASSWORD}
+        expose:
+            - "8080"
         env_file: ./FinanceIA-Web/.env
         networks: [frontend, backend]
         depends_on:
             db: { condition: service_healthy}
-        restart: unless-stopped
+        security_opt:
+            - no-new-privileges:true
 
     financeia-email:
-        build: "./FinanceIA - Email/FinanceIA - Email"
+        build:
+            context: ./FinanceIA - Email/FinanceIA - Email
+            dockerfile: Dockerfile
+        image: financeia-financeia-email:latest
+        restart: unless-stopped
+        user: "10001:10001"
+        environment:
+            SERVER_PORT: 8444
+            DB_HOST: dbEmail
+            DB_PORT: 5432
+            DB_NAME: emailDB
+            DB_USER: ${DB_USERNAME}
+            DB_PASSWORD: ${DB_PASSWORD}
         env_file: "./FinanceIA - Email/FinanceIA - Email/.env"
         networks: [backend]
         depends_on:
             dbEmail: {condition: service_healthy}
-        restart: unless-stopped
+        security_opt:
+            - no-new-privileges:true
 
     db:
         image: postgres:16
@@ -51,6 +101,8 @@ services:
             test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
             interval: 10s
             retries: 5
+            timeout: 5s
+            start_period: 20s
         restart: unless-stopped
 
     dbEmail:
@@ -68,13 +120,18 @@ services:
             test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
             interval: 10s
             retries: 5
+            timeout: 5s
+            start_period: 20s
         restart: unless-stopped
 
 networks:
     frontend:
+        driver: bridge
     backend:
+        driver: bridge
 
 volumes:
     caddy_data:
+    caddy_config:
     db_web_data:
     db_email_data:

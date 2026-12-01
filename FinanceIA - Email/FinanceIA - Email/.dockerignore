@@ -1,6 +1,10 @@
+
 target/
-.git
-.idea
-.vscode
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+*.log
 .env
-*.md
+.env.*

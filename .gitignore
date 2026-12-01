@@ -3,3 +3,7 @@
 
 # Ferramentas binárias locais
 /minikube-linux-amd64
+/Caddyfile
+/caddy_autosave_backup.json
+/caddy_data_backup.tar.gz
+/nginx
