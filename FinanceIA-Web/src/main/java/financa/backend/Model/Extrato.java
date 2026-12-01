@@ -38,7 +38,7 @@ public class Extrato {
     @OneToOne(cascade = CascadeType.ALL)
     private Saldo saldo;
     @JoinColumn(name = "user_id")
-    @ManyToOne(cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JsonIgnore
     private Users user;
     

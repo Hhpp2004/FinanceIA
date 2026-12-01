@@ -1,4 +1,5 @@
 /mnt/Arquivos/FinanceIA/FinanceIA/FinanceIA-Web/src/main/java/financa/backend/BackendApplication.java
+/mnt/Arquivos/FinanceIA/FinanceIA/FinanceIA-Web/src/main/java/financa/backend/Config/CacheConfig.java
 /mnt/Arquivos/FinanceIA/FinanceIA/FinanceIA-Web/src/main/java/financa/backend/Config/RabbitMqConfig.java
 /mnt/Arquivos/FinanceIA/FinanceIA/FinanceIA-Web/src/main/java/financa/backend/Config/SecurityConfig.java
 /mnt/Arquivos/FinanceIA/FinanceIA/FinanceIA-Web/src/main/java/financa/backend/Controller/ExtratoController.java

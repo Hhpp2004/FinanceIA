@@ -7,6 +7,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.List;
 
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
@@ -52,6 +55,10 @@ public class OperacaoService {
         return id;
     }
 
+    @Cacheable(
+            cacheNames = "operacoes",
+            key = "#p0.token.subject + ':' + #p1"
+    )
     public List<Operacao> listAll(JwtAuthenticationToken jwt, String nome) {
         int id = id(jwt);
         Users user = ur.findById(id).orElseThrow(NotExistsUser::new);
@@ -59,21 +66,19 @@ public class OperacaoService {
         if (extratos.isEmpty()) {
             throw new NotExistsExtrato();
         }
-        Extrato extrato = extratos.get(0);
-        List<Operacao> lista = or.findByExtrato(extrato);
-        return lista;
+        Extrato extrato = extratos.getFirst();
+        return or.findByExtrato(extrato);
     }
 
+    @Cacheable(
+            cacheNames = "operacoesPorNome",
+            key = "#p0.token.subject + ':' + #p2 + ':' + #p1"
+    )
     public Operacao operacao(JwtAuthenticationToken jwt, String nome, String nomeExtrato)  {
         int id = id(jwt);
         Users user = ur.findById(id).orElseThrow(NotExistsUser::new);
-        if (user != null) {
-            Extrato extrato = er.findByNomeAndUser(nomeExtrato, user).orElseThrow(NotExistsExtrato::new);
-            Operacao operacao = or.findByNomeAndExtrato(nome, extrato).orElseThrow(NotExistsOperacao::new);
-            return operacao;
-        } else {
-            throw new NotExistsUser();
-        }
+        Extrato extrato = er.findByNomeAndUser(nomeExtrato, user).orElseThrow(NotExistsExtrato::new);
+        return or.findByNomeAndExtrato(nome, extrato).orElseThrow(NotExistsOperacao::new);
 
     }
 
@@ -83,7 +88,6 @@ public class OperacaoService {
         return nome.substring(0, 1).toUpperCase() + nome.substring(1);
     }
 
-    @Async
     @Transactional
     public Extrato createExtrato(Users user, OperacaoDTO newOperacao) {
         Saldo saldo = new Saldo();
@@ -108,7 +112,7 @@ public class OperacaoService {
     }
     
     @Transactional
-    private void updateSaldo(Users user, OperacaoDTO newOperacao, boolean pertenceAoMesAtual) throws FinancasException {
+    protected void updateSaldo(Users user, OperacaoDTO newOperacao, boolean pertenceAoMesAtual) throws FinancasException {
         Saldo saldo = user.getSaldo();
         if (saldo != null) {
             if (newOperacao.tipo() == Tipo.ENTRADA) {
@@ -135,7 +139,7 @@ public class OperacaoService {
     }
 
     @Transactional
-    private void updateExtrato(Extrato extrato, OperacaoDTO newOperacao) throws FinancasException {
+    protected void updateExtrato(Extrato extrato, OperacaoDTO newOperacao) throws FinancasException {
         Saldo saldo = extrato.getSaldo();
         if (saldo != null) {
             if (newOperacao.tipo() == Tipo.ENTRADA) {
@@ -182,6 +186,13 @@ public class OperacaoService {
     }
 
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "operacoes", allEntries = true),
+            @CacheEvict(cacheNames = "operacoesPorNome", allEntries = true),
+            @CacheEvict(cacheNames = "extratos", allEntries = true),
+            @CacheEvict(cacheNames = "extratosPorNome", allEntries = true),
+            @CacheEvict(cacheNames = "dashboard", allEntries = true)
+    })
     public void createOperacao(JwtAuthenticationToken jwt, OperacaoDTO newOperacao)  {
         int id = id(jwt);
         var user = ur.findById(id).orElseThrow(NotExistsUser::new);
@@ -189,6 +200,13 @@ public class OperacaoService {
     }
 
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "operacoes", allEntries = true),
+            @CacheEvict(cacheNames = "operacoesPorNome", allEntries = true),
+            @CacheEvict(cacheNames = "extratos", allEntries = true),
+            @CacheEvict(cacheNames = "extratosPorNome", allEntries = true),
+            @CacheEvict(cacheNames = "dashboard", allEntries = true)
+    })
     public void createOperacao(Users user, OperacaoDTO newOperacao)  {
         LocalDate data = localDatetoString(newOperacao.data());
         if (data.isAfter(LocalDate.now())) {
@@ -200,7 +218,7 @@ public class OperacaoService {
         boolean pertenceAoMesAtual = YearMonth.from(data).equals(YearMonth.now());
         updateSaldo(user, newOperacao, pertenceAoMesAtual);
         if (!extratos.isEmpty()) {
-            extrato = extratos.get(0);
+            extrato = extratos.getFirst();
             updateExtrato(extrato, newOperacao);
         } else {
             extrato = createExtrato(user, newOperacao);

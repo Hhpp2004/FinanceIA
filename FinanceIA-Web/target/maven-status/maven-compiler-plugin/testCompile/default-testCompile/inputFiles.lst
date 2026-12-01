@@ -1,2 +1,3 @@
 /mnt/Arquivos/FinanceIA/FinanceIA/FinanceIA-Web/src/test/java/financa/backend/Controller/WebControllerRecoveryTest.java
 /mnt/Arquivos/FinanceIA/FinanceIA/FinanceIA-Web/src/test/java/financa/backend/Service/GenerateFilePDFTest.java
+/mnt/Arquivos/FinanceIA/FinanceIA/FinanceIA-Web/src/test/java/financa/backend/Service/OperacaoServiceCacheTest.java
