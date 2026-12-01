@@ -18,10 +18,6 @@ public interface ExtratoRepository extends JpaRepository<Extrato, UUID> {
 
     List<Extrato> findByUserOrderByDateDesc(Users user);
 
-    Optional<Extrato> findTopByUserOrderByDateDesc(Users user);
-
-    boolean existsByNome(String nomeExtrato);
-    
     Optional<Extrato> findByNomeAndUser(String nomeExtrato, Users user);
 
     Optional<Extrato> findByIdAndUser(UUID id, Users user);

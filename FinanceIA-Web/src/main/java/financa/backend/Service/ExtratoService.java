@@ -2,6 +2,7 @@ package financa.backend.Service;
 
 import java.util.List;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 
@@ -23,7 +24,7 @@ public class ExtratoService {
         this.ur = ur;
     }
 
-    private int id(JwtAuthenticationToken jwt) {
+    int id(JwtAuthenticationToken jwt) {
         String subject = jwt.getToken().getSubject();
         if (subject == null || !subject.matches("\\d+")) {
             throw new FinancasException();
@@ -32,6 +33,10 @@ public class ExtratoService {
         return id;
     }
 
+    @Cacheable(
+            cacheNames = "extratosPorNome",
+            key = "#p1.token.subject + ':' + #p0"
+    )
     public Extrato extratoByName(String nome, JwtAuthenticationToken jwt) {
         int id = id(jwt);
         Users users = ur.findById(id).orElseThrow(NotExistsUser::new);
@@ -39,10 +44,13 @@ public class ExtratoService {
         if (extratos.isEmpty()) {
             throw new NotExistsExtrato();
         }
-        Extrato extrato = extratos.get(0);
-        return extrato;
+        return extratos.getFirst();
     }
 
+    @Cacheable(
+            cacheNames = "extratos",
+            key = "#p0.token.subject"
+    )
     public List<Extrato> listAll(JwtAuthenticationToken jwt)  {
         int id = id(jwt);
         Users user = ur.findById(id).orElseThrow(NotExistsUser::new);

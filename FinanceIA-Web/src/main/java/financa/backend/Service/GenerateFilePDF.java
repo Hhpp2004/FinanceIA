@@ -67,10 +67,6 @@ public class GenerateFilePDF {
         emailService.sendPdfReport(user, extrato.getNome(), pdf);
     }
 
-    public byte[] generateFile(Users user, GeradorPdfDTO periodo) {
-        return generateFile(user, findExtrato(user, periodo));
-    }
-
     public void generateAndSend(Users user, GeradorPdfDTO periodo) {
         generateAndSend(user, findExtrato(user, periodo));
     }
