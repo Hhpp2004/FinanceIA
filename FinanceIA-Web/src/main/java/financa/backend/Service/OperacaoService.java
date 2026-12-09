@@ -190,8 +190,7 @@ public class OperacaoService {
             @CacheEvict(cacheNames = "operacoes", allEntries = true),
             @CacheEvict(cacheNames = "operacoesPorNome", allEntries = true),
             @CacheEvict(cacheNames = "extratos", allEntries = true),
-            @CacheEvict(cacheNames = "extratosPorNome", allEntries = true),
-            @CacheEvict(cacheNames = "dashboard", allEntries = true)
+            @CacheEvict(cacheNames = "extratosPorNome", allEntries = true)
     })
     public void createOperacao(JwtAuthenticationToken jwt, OperacaoDTO newOperacao)  {
         int id = id(jwt);
@@ -204,8 +203,7 @@ public class OperacaoService {
             @CacheEvict(cacheNames = "operacoes", allEntries = true),
             @CacheEvict(cacheNames = "operacoesPorNome", allEntries = true),
             @CacheEvict(cacheNames = "extratos", allEntries = true),
-            @CacheEvict(cacheNames = "extratosPorNome", allEntries = true),
-            @CacheEvict(cacheNames = "dashboard", allEntries = true)
+            @CacheEvict(cacheNames = "extratosPorNome", allEntries = true)
     })
     public void createOperacao(Users user, OperacaoDTO newOperacao)  {
         LocalDate data = localDatetoString(newOperacao.data());
