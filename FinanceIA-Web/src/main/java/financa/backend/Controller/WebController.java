@@ -113,10 +113,11 @@ public class WebController {
     }
 
     @PostMapping("/web-verificar-codigo")
-    public String validarCodigoRecuperacao(@RequestParam String email,
+    public Object validarCodigoRecuperacao(@RequestParam String email,
             @RequestParam String codigo,
             Model model,
-            HttpSession session) {
+            HttpSession session,
+            HttpServletRequest request) {
         model.addAttribute("email", email);
         if (!userService.isValidPasswordResetCode(email, codigo)) {
             model.addAttribute("error", "Código inválido ou expirado. Solicite um novo código.");
@@ -124,6 +125,11 @@ public class WebController {
         }
         session.setAttribute("passwordResetEmail", email);
         session.setAttribute("passwordResetCode", codigo);
+        if ("true".equalsIgnoreCase(request.getHeader("HX-Request"))) {
+            return ResponseEntity.noContent()
+                    .header("HX-Redirect", request.getContextPath() + "/redefinir-senha")
+                    .build();
+        }
         return "redirect:/redefinir-senha";
     }
 

@@ -6,7 +6,7 @@ Plataforma de gestão financeira pessoal desenvolvida com Java e Spring Boot. O 
 
 | Módulo | Diretório | O que faz | Porta padrão |
 | --- | --- | --- | --- |
-| FinanceIA Web | [`FinanceIA-Web`](FinanceIA-Web) | Interface Thymeleaf e API REST para contas, operações, saldos e extratos; consulta de ativos pela BRAPI; geração de relatórios PDF | `8443` (HTTPS local; internamente no Compose) |
+| FinanceIA Web | [`FinanceIA-Web`](FinanceIA-Web) | Interface Thymeleaf e API REST para contas, operações, saldos e extratos; consulta de ativos pela BRAPI; geração de relatórios PDF; cache de consultas financeiras e de usuário | `8443` (HTTPS local; internamente no Compose) |
 | FinanceIA Email | [`FinanceIA - Email/FinanceIA - Email`](FinanceIA%20-%20Email/FinanceIA%20-%20Email) | Consome pedidos em uma fila RabbitMQ, envia e-mails via Gmail SMTP e registra o resultado | `8444` |
 | financa.acoes | [`financa.acoes`](financa.acoes) | Módulo Spring Boot com configuração de JPA, PostgreSQL e RabbitMQ; ainda não integrado ao Compose ou ao fluxo principal | `8445` |
 
@@ -39,6 +39,7 @@ A aplicação web gera o relatório PDF em memória e envia uma mensagem pela fi
 - PostgreSQL 16 e Docker Compose;
 - RabbitMQ com Spring AMQP;
 - JasperReports para relatórios PDF;
+- Caffeine e Spring Cache para cache local de consultas;
 - BRAPI para pesquisa e consulta de ações e fundos imobiliários;
 - Caddy e Nginx como proxies no Compose da raiz.
 
@@ -119,6 +120,10 @@ docker compose down
 ## Desenvolvimento local
 
 Para detalhes de configuração, execução direta, rotas, API e funcionalidades da aplicação, consulte o [README do FinanceIA Web](FinanceIA-Web/README.md). Para contrato da mensagem RabbitMQ e configuração SMTP, consulte o [README do FinanceIA Email](FinanceIA%20-%20Email/FinanceIA%20-%20Email/README.md).
+
+### Cache no FinanceIA Web
+
+O módulo web usa cache em memória com Caffeine para consultas de operações, extratos e dados do usuário. As entradas expiram após dois minutos, com limite de até mil itens por cache. Operações que alteram dados financeiros invalidam as consultas de operações e extratos; alterações de cadastro invalidam os dados do usuário. O cache é local ao processo da aplicação e é perdido quando ela reinicia.
 
 O Compose da raiz é voltado à execução em containers. Para iniciar o Spring Boot diretamente pelo Maven, confira os endereços e variáveis requeridos nos arquivos `application*.properties` de cada módulo; nomes de host como `db` e `dbEmail` só resolvem na rede Docker.
 
