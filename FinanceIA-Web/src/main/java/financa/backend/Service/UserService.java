@@ -3,9 +3,13 @@ package financa.backend.Service;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.chrono.ChronoLocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Random;
-
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -34,6 +38,7 @@ import lombok.AllArgsConstructor;
 @Service
 public class UserService {
     private final JwtEncoder jwt;
+    private final CacheManager cacheManager;
     private final UserRepository ur;
     private final BCryptPasswordEncoder passwordEncoder;
     private final EmailService es;
@@ -45,34 +50,40 @@ public class UserService {
         if (subject == null || !subject.matches("\\d+")) {
             throw new FinancasException();
         }
-        int id = Integer.parseInt(subject);
-        return id;
+        return Integer.parseInt(subject);
     }
 
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(
+                    cacheNames = "usuario",
+                    key = "#p0.token.subject"
+            )
+    })
     public void updateUser(JwtAuthenticationToken jwt, UpdateDTO update) {
         int id = id(jwt);
         Users user = ur.findById(id).orElseThrow(NotExistsUser::new);
-        if (user != null) {
-            if (update.nome() != null) {
-                user.setNome(update.nome());
-            } else if (update.senha() != null) {
-                user.setSenha(passwordEncoder.encode(update.senha()));
-            } else if (update.email() != null && !ur.existsByEmail(update.email())) {
-                user.setEmail(update.email());
-            } else if (ur.existsByEmail(update.email())) {
-                throw new UserExists();
-            } else if (update.telefone() != null) {
-                user.setTelefone(update.telefone());
-            }
-            ur.save(user);
+        if (update.nome() != null) {
+            user.setNome(update.nome());
+        } else if (update.senha() != null) {
+            user.setSenha(passwordEncoder.encode(update.senha()));
+        } else if (update.email() != null && !ur.existsByEmail(update.email())) {
+            user.setEmail(update.email());
+        } else if (ur.existsByEmail(update.email())) {
+            throw new UserExists();
+        } else if (update.telefone() != null) {
+            user.setTelefone(update.telefone());
         }
+        ur.save(user);
     }
 
+    @Cacheable(
+            cacheNames = "usuario",
+            key = "#p0.token.subject"
+    )
     public Users user(JwtAuthenticationToken jwt) {
         int id = id(jwt);
-        Users user = ur.findById(id).orElseThrow(NotExistsUser::new);
-        return user;
+        return ur.findById(id).orElseThrow(NotExistsUser::new);
     }
 
     @Transactional
@@ -81,7 +92,7 @@ public class UserService {
         if (user.isloginCorrect(passwordEncoder, req)) {
             if (user.isVerify()) {
                 Instant now = Instant.now();
-                Long timeExpireAt = 3600l;
+                long timeExpireAt = 3600L;
                 var clains = JwtClaimsSet.builder().issuer("Security").subject(user.getId() + "")
                         .issuedAt(now).expiresAt(now.plusSeconds(timeExpireAt)).build();
                 String jwtvalues = jwt.encode(JwtEncoderParameters.from(clains)).getTokenValue();
@@ -113,16 +124,21 @@ public class UserService {
         return ur.findByEmail(email)
                 .filter(Users::isVerify)
                 .filter(user -> user.getCode() != null && user.getCode().equals(code))
-                .filter(user -> user.getExpireAt() != null && java.time.LocalTime.now().isBefore(user.getExpireAt()))
+                .filter(user -> user.getExpireAt() != null && LocalDate.now().isBefore(ChronoLocalDate.from(user.getExpireAt())))
                 .isPresent();
     }
 
     @Transactional
+    @Caching(
+            evict = {
+                    @CacheEvict(cacheNames = "usuario", allEntries = true)
+            }
+    )
     public boolean resetPassword(String email, String code, String newPassword) {
         Users user = ur.findByEmail(email).orElse(null);
         if (user == null || !user.isVerify() || user.getCode() == null
                 || !user.getCode().equals(code) || user.getExpireAt() == null
-                || !java.time.LocalTime.now().isBefore(user.getExpireAt())) {
+                || !LocalTime.now().isBefore(user.getExpireAt())) {
             return false;
         }
         user.setSenha(passwordEncoder.encode(newPassword));
@@ -138,7 +154,7 @@ public class UserService {
 
     public boolean validarCodigo(String email, String codigo) {
         Users user = ur.findByEmail(email).orElseThrow(NotExistsUser::new);
-        if (user == null || user.isVerify()) {
+        if (user.isVerify()) {
             return false;
         }
         if (user.getCode() == null || !user.getCode().equals(codigo)
@@ -156,13 +172,12 @@ public class UserService {
 
     public String getMonth(LocalDate now) {
         DateTimeFormatter formatter = DateTimeFormatter.ofLocalizedPattern("MMMM");
-        String mes = now.format(formatter);
-        return mes;
+        return now.format(formatter);
     }
 
     public void sendFile(Users user) {
         LocalDate day = LocalDate.ofEpochDay(user.getSendFile());
-        if (user.isSendAutoFile() == true) {
+        if (user.isSendAutoFile()) {
             if (LocalDate.now().equals(day)) {
                 LocalDate aux = LocalDate.now();
                 GeradorPdfDTO month = new GeradorPdfDTO(getMonth(aux));
@@ -176,7 +191,7 @@ public class UserService {
         LocalDate day = LocalDate.parse(dto.dia(), formatter);
         int id = id(jwt);
         Users user = ur.findById(id).orElseThrow(NotExistsUser::new);
-        if (user.isSendAutoFile() == true) {
+        if (user.isSendAutoFile()) {
             user.setSendAutoFile(false);
             user.setSendFile(0);
         }
@@ -188,6 +203,9 @@ public class UserService {
     }
 
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "usuario", allEntries = true)
+    })
     public void createUser(Users newUser) {
         if (newUser == null) {
             throw new ErrorCreateUser();

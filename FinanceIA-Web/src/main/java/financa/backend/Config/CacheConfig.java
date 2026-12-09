@@ -17,7 +17,7 @@ public class CacheConfig {
     @Bean
     public CacheManager cacheManager(){
         CaffeineCacheManager cacheManager = new CaffeineCacheManager(
-                "dashboard", "transicoes", "categorias", "operacoesPorNome",
+                 "transicoes", "operacoesPorNome",
                 "usuario", "extratos", "extratosPorNome", "operacoes"
         );
 
